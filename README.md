@@ -33,6 +33,26 @@ front. To pin it to the taskbar, right-click **Claude Desk** in the Start menu a
   page from different places), but share accounts and history.
 - If you move the project folder, run `npm run install-app` again.
 
+### Install it as a program
+
+```powershell
+npm run dist
+```
+
+This builds `dist\Claude-Desk-Setup-<version>.exe`, a normal Windows installer (per user, no admin
+rights). The installed app runs without the project folder, Node or the dev tools, and gets its own
+Start menu and desktop shortcuts and an entry in *Settings → Apps* to uninstall it.
+
+- It still needs Claude Code installed (`claude.exe`), like the dev version: the SDK's bundled copy of
+  Claude Code is left out of the installer to keep it small (117 MB instead of about 400 MB).
+- It shares the settings folder `%APPDATA%\claude-desk` with the dev version, so accounts, account
+  names and appearance carry over, and uninstalling keeps them.
+- The installer is not code-signed, so Windows SmartScreen may warn the first time: choose
+  *More info → Run anyway*.
+- To update after code changes, run `npm run dist` again and run the new installer over the old one.
+- If you used `npm run install-app` before, run `npm run uninstall-app` so you don't have two sets of
+  shortcuts.
+
 ## Accounts
 
 - **Main** is your normal `~/.claude` setup, the same one the `claude` command uses in a terminal.
