@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { applySettings, loadSettings, saveSettings } from './settings'
+import { applySettings, loadComposerPrefs, loadSettings, saveComposerPrefs, saveSettings } from './settings'
 import type {
   AccountWithStatus,
   ChatEvent,
@@ -163,11 +163,10 @@ export default function App(): React.JSX.Element {
     const cwd = opts.cwd ?? (await desk.pickFolder())
     if (!cwd) return
     const acc = opts.accountId ?? accountId
-    const mode = opts.mode ?? 'default'
+    // New chats start with the model, effort and permission mode picked last time.
+    const { modelChoice, effort, mode: savedMode } = loadComposerPrefs()
+    const mode = opts.mode ?? savedMode
     try {
-      // New chats start with the model and effort picked last time.
-      const modelChoice = localStorage.getItem('lastModel') ?? undefined
-      const effort = (localStorage.getItem('lastEffort') as EffortLevel | null) ?? undefined
       const id = await desk.startChat({
         accountId: acc,
         cwd,
@@ -203,7 +202,8 @@ export default function App(): React.JSX.Element {
     try {
       const messages = await desk.loadHistory(accountId, s.sessionId, s.cwd)
       const id = `history-${s.sessionId}`
-      const chat = chatFromHistory(id, accountId, s.cwd, s.title, s.sessionId, messages as never)
+      // A reopened conversation continues with the model, effort and mode picked last time.
+      const chat = { ...chatFromHistory(id, accountId, s.cwd, s.title, s.sessionId, messages as never), ...loadComposerPrefs() }
       setChats((list) => [...list.filter((c) => c.id !== id), chat])
       setActiveId(id)
     } catch (e) {
@@ -257,6 +257,7 @@ export default function App(): React.JSX.Element {
   }
 
   const setMode = async (chat: ChatState, mode: PermissionMode): Promise<void> => {
+    saveComposerPrefs({ mode })
     updateChat(chat.id, (c) => ({ ...c, mode }))
     if (!chat.closed) {
       try {
@@ -281,10 +282,10 @@ export default function App(): React.JSX.Element {
   }
 
   const changeModel = async (chat: ChatState, model: string): Promise<void> => {
-    localStorage.setItem('lastModel', model)
     // An effort the new model does not offer goes back to its default.
     const efforts = models.find((m) => m.value === model)?.efforts
     const effort = chat.effort && efforts && !efforts.includes(chat.effort) ? undefined : chat.effort
+    saveComposerPrefs({ modelChoice: model, effort })
     updateChat(chat.id, (c) => ({ ...c, modelChoice: model, effort }))
     if (chat.closed) return
     try {
@@ -296,8 +297,7 @@ export default function App(): React.JSX.Element {
   }
 
   const changeEffort = async (chat: ChatState, effort: EffortLevel | null): Promise<void> => {
-    if (effort) localStorage.setItem('lastEffort', effort)
-    else localStorage.removeItem('lastEffort')
+    saveComposerPrefs({ effort: effort ?? undefined })
     updateChat(chat.id, (c) => ({ ...c, effort: effort ?? undefined }))
     if (chat.closed) return
     try {

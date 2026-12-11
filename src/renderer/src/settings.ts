@@ -1,5 +1,7 @@
 /** Appearance settings, kept in localStorage and applied to <html>. */
 
+import type { EffortLevel, PermissionMode } from '../../shared/types'
+
 export type ThemeId = 'slate' | 'graphite'
 
 export type Settings = {
@@ -38,6 +40,41 @@ export function loadSettings(): Settings {
 
 export function saveSettings(s: Settings): void {
   localStorage.setItem(KEY, JSON.stringify(s))
+}
+
+/** The model, effort and permission mode picked last in the composer; every chat opens with them. */
+export type ComposerPrefs = {
+  /** Model alias or id ('default', 'opus', …); undefined means Claude Code's default. */
+  modelChoice?: string
+  /** Undefined means the model's default effort. */
+  effort?: EffortLevel
+  mode: PermissionMode
+}
+
+const EFFORTS: EffortLevel[] = ['low', 'medium', 'high', 'xhigh', 'max']
+const MODES: PermissionMode[] = ['default', 'acceptEdits', 'plan', 'auto']
+
+export function loadComposerPrefs(): ComposerPrefs {
+  const model = localStorage.getItem('lastModel')
+  const effort = localStorage.getItem('lastEffort') as EffortLevel | null
+  const mode = localStorage.getItem('lastMode') as PermissionMode | null
+  return {
+    modelChoice: model || undefined,
+    effort: effort && EFFORTS.includes(effort) ? effort : undefined,
+    mode: mode && MODES.includes(mode) ? mode : 'default'
+  }
+}
+
+export function saveComposerPrefs(p: Partial<ComposerPrefs>): void {
+  if ('modelChoice' in p) {
+    if (p.modelChoice) localStorage.setItem('lastModel', p.modelChoice)
+    else localStorage.removeItem('lastModel')
+  }
+  if ('effort' in p) {
+    if (p.effort) localStorage.setItem('lastEffort', p.effort)
+    else localStorage.removeItem('lastEffort')
+  }
+  if (p.mode) localStorage.setItem('lastMode', p.mode)
 }
 
 /** Applies the settings to the page, and recolors the window buttons to match the header. */
